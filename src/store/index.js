@@ -2,36 +2,51 @@ import { createStore } from 'vuex'
 
 export default createStore({
   state: {
-    login:false, // This state variable can be used to track if the user is logged in
+    isAuthenticated: false,
+    user: null,
+    token: null
   },
   getters: {
-    Get_Login_State(state) {
-      return state.login; // Getter to access the login state
-    }
+    isAuthenticated: state => state.isAuthenticated,
+    currentUser: state => state.user,
+    authToken: state => state.token,
+    userAvatar: state => state.user?.photoUrl || null
   },
   mutations: {
-    Login_State_Change(state) {
-      state.login = !state.login; // Toggle the login state
-      localStorage.setItem("token", state.login); // Store the login state in localStorage
-      
+    SET_AUTH(state, { user, token }) {
+      state.isAuthenticated = true
+      state.user = user
+      state.token = token
+      localStorage.setItem('authUser', JSON.stringify(user))
+      localStorage.setItem('token', token)
     },
-     Logout_State_Change(state) {
-    state.login = false;
-    localStorage.removeItem("token");
-    localStorage.removeItem("authUser");
-  },
-    SET_USER(state, user) {
-    state.user = user
-    state.isAuthenticated = true
-  }
+    CLEAR_AUTH(state) {
+      state.isAuthenticated = false
+      state.user = null
+      state.token = null
+      localStorage.removeItem('authUser')
+      localStorage.removeItem('token')
+    },
+    INITIALIZE_STORE(state) {
+      const token = localStorage.getItem('token')
+      const user = JSON.parse(localStorage.getItem('authUser'))
+      if (token && user) {
+        state.isAuthenticated = true
+        state.user = user
+        state.token = token
+      }
+    }
   },
   actions: {
-    LoginStateChange({commit}){
-      commit('Login_State_Change')
+    login({ commit }, { user, token }) {
+      commit('SET_AUTH', { user, token })
     },
-    LogoutStateChange({commit}) {
-    commit('Logout_State_Change');
-  }
+    logout({ commit }) {
+      commit('CLEAR_AUTH')
+    },
+    initializeStore({ commit }) {
+      commit('INITIALIZE_STORE')
+    }
   },
   modules: {
   }

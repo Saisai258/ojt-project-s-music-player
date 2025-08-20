@@ -1,16 +1,51 @@
 <template>
-  <v-app>
-    <v-app-bar color="black"
-      style=" background-image: url('https://imgix.cosmicjs.com/c8a28e00-2a63-11ef-adb1-8b946b3a80e4-hero.svg?auto=format%2Ccompress&q=10&fit=crop&w=4096&h=256');"
-      height="64" app>
-      <v-app-bar-nav-icon @click.stop="drawer = !drawer"></v-app-bar-nav-icon>
-      <v-toolbar-title class="font-weight-bold">
-        <v-btn to="/" text>Japanese Dictionary</v-btn>
+  <v-app class="app-container">
+    <!-- App Bar -->
+    <v-app-bar app class="glass-blur-bar">
+      <v-app-bar-nav-icon @click="drawer = !drawer" />
+
+      <!-- Logo -->
+      <v-toolbar-title class="d-flex align-center">
+        <div class="logo-container mr-2" style="cursor: pointer;" @click="$router.push('/')">
+          <img :src="logo" alt="Logo" class="logo-img" />
+        </div>
       </v-toolbar-title>
 
-      <v-spacer></v-spacer>
+      <v-spacer />
 
-      <!-- Show login/register when not authenticated -->
+      <!-- Search Field -->
+      <v-row no-gutters class="align-center" style="max-width: 420px; margin-right: 16px;">
+        <v-col>
+          <v-autocomplete 
+            v-model="searchQuery" 
+            :items="searchResults" 
+            :loading="isSearching"
+            v-model:search-input="searchInput" 
+            item-text="name" 
+            item-value="id" 
+            color="white" 
+            class="search-field"
+            placeholder="Search music, artists, albums..." 
+            prepend-inner-icon="mdi-magnify" 
+            hide-no-data 
+            hide-details
+            flat 
+            solo-inverted 
+            clearable 
+            @update:search-input="handleSearchInput" 
+            @keyup.enter="performSearch"
+          >
+            <template v-slot:item="{ item }">
+              <v-list-item-content>
+                <v-list-item-title>{{ item.name }}</v-list-item-title>
+                <v-list-item-subtitle>{{ item.artist }} • {{ item.album }}</v-list-item-subtitle>
+              </v-list-item-content>
+            </template>
+          </v-autocomplete>
+        </v-col>
+      </v-row>
+
+      <!-- Auth Buttons -->
       <template v-if="!isAuthenticated">
         <v-btn text to="/login" class="mr-2">
           <v-icon left>mdi-login</v-icon>
@@ -22,233 +57,271 @@
         </v-btn>
       </template>
 
-      <!-- Show user menu when authenticated -->
+      <!-- User Menu -->
       <template v-else>
-        <v-btn text @click="logout" class="mr-2">
-          <v-icon left>mdi-logout</v-icon>
-          Logout
-        </v-btn>
+        <v-menu offset-y transition="scale-transition">
+          <template #activator="{ props }">
+            <v-btn icon v-bind="props">
+              <v-avatar size="36">
+                <v-img v-if="userAvatar" :src="userAvatar" />
+                <v-icon v-else>mdi-account-circle</v-icon>
+              </v-avatar>
+            </v-btn>
+          </template>
+
+          <v-list class="glass-blur-menu">
+            <v-list-item @click="$router.push('/profile')">
+              <v-list-item-icon>
+                <v-icon>mdi-account</v-icon>
+              </v-list-item-icon>
+              <v-list-item-title>Profile</v-list-item-title>
+            </v-list-item>
+
+            <v-list-item @click="$router.push('/settings')">
+              <v-list-item-icon>
+                <v-icon>mdi-cog</v-icon>
+              </v-list-item-icon>
+              <v-list-item-title>Settings</v-list-item-title>
+            </v-list-item>
+
+            <v-divider class="my-1" style="border-color: rgba(255, 255, 255, 0.1)" />
+
+            <v-list-item @click="logout">
+              <v-list-item-icon>
+                <v-icon>mdi-logout</v-icon>
+              </v-list-item-icon>
+              <v-list-item-title>Logout</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
       </template>
     </v-app-bar>
 
-    <nav-drawer v-model="drawer"></nav-drawer>
+    <!-- Navigation Drawer -->
+    <NavDrawer v-model="drawer" />
 
-    <v-main class="app-background">
+    <!-- Main Content -->
+    <v-main class="main-content">
       <v-container fluid>
-        <router-view />
+        <router-view @login-success="handleLoginSuccess" />
       </v-container>
     </v-main>
-
-    <!-- Glassmorphism Footer -->
-    <!-- Enhanced Glassmorphism Footer -->
-    <v-footer class="glass-footer" app>
-      <v-container>
-        <v-row align="center" justify="space-between">
-          <!-- Social Icons -->
-          <v-col cols="12" sm="4" class="text-center text-sm-left mb-2 mb-sm-0">
-            <v-btn v-for="icon in icons" :key="icon" icon class="mx-2 glass-icon">
-              <v-icon size="28px" color="white">{{ icon }}</v-icon>
-            </v-btn>
-          </v-col>
-
-          <!-- Centered Text -->
-          <v-col cols="12" sm="4" class="text-center mb-2 mb-sm-0">
-            <div class="footer-text">© {{ new Date().getFullYear() }} Japanese Dictionary</div>
-          </v-col>
-
-          <!-- Footer Links -->
-          <v-col cols="12" sm="4" class="text-center text-sm-right">
-            <div class="glass-link-box">
-              <v-btn text to="/about" class="footer-link">About</v-btn>
-              <v-btn text to="/contact" class="footer-link">Contact</v-btn>
-            </div>
-          </v-col>
-
-        </v-row>
-      </v-container>
-    </v-footer>
-
   </v-app>
 </template>
 
-<script>
-import NavDrawer from './components/NavDrawer.vue';
+<script setup>
+import { ref, computed, onMounted } from 'vue';
+import { debounce } from 'lodash';
 import { useStore } from 'vuex';
-import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import logo from '@/assets/project-logo.png';
+import NavDrawer from '@/components/NavDrawer.vue';
+import api from '@/utils/api';
 
-export default {
-  name: 'App',
-  components: {
-    NavDrawer
-  },
-  setup() {
-    const store = useStore();
-    const drawer = ref(false);
-    const icons = ['mdi-facebook', 'mdi-twitter', 'mdi-instagram', 'mdi-youtube'];
+const store = useStore();
+const router = useRouter();
 
-    const isAuthenticated = computed(() => store.state.login);
-    const user = computed(() => JSON.parse(localStorage.getItem('authUser')) || {});
+// State
+const drawer = ref(true); // Navigation drawer state
+const searchQuery = ref(''); // Search query binding
+const searchInput = ref(''); // Search input binding
+const searchResults = ref([]); // Search results
+const isSearching = ref(false); // Search loading state
 
-    const logout = () => {
-      if (confirm('Are you sure you want to logout?')) {
-        store.dispatch('LogoutStateChange');
-        localStorage.removeItem('authUser');
-        window.location.href = '/login';
-      }
-    };
+// Computed
+const isAuthenticated = computed(() => store.getters.isAuthenticated);
+const userAvatar = computed(() => store.getters.userAvatar);
 
-    return {
-      drawer,
-      isAuthenticated,
-      user,
-      logout,
-      icons
-    };
+// Methods
+const performSearch = debounce(async () => {
+  if (!searchInput.value || searchInput.value.length < 2) {
+    searchResults.value = [];
+    return;
   }
-}
+
+  try {
+    isSearching.value = true;
+    const results = await api.searchSongs(searchInput.value);
+    searchResults.value = results?.tracks?.map(track => ({
+      id: track.id,
+      name: track.name,
+      artist: track.artists?.map(a => a.name).join(', ') || 'Unknown Artist',
+      album: track.album?.name || 'Unknown Album',
+      image: track.album?.images?.[0]?.url,
+      preview_url: track.preview_url
+    })) || [];
+  } catch (error) {
+    console.error('Search error:', error);
+    searchResults.value = [];
+  } finally {
+    isSearching.value = false;
+  }
+}, 500);
+
+const handleSearchInput = (val) => {
+  searchInput.value = val;
+  if (val && val.length >= 2) {
+    performSearch();
+  } else {
+    searchResults.value = [];
+  }
+};
+
+const handleLoginSuccess = (userData) => {
+  store.dispatch('login', {
+    user: userData,
+    token: userData.token
+  });
+};
+
+const logout = async () => {
+  if (confirm('Are you sure you want to logout?')) {
+    try {
+      await store.dispatch('logout');
+      router.push('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  }
+};
+
+// Initialize auth state
+onMounted(() => {
+  store.dispatch('initializeStore');
+});
 </script>
 
-<style>
-.app-background {
-  background-image: url('https://cdn.vuetifyjs.com/images/backgrounds/vbanner.jpg');
+<style scoped>
+.app-container {
+  background-image: url('https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1920');
   background-size: cover;
-  background-repeat: no-repeat;
   background-position: center;
   background-attachment: fixed;
   min-height: 100vh;
 }
 
-/* Glassmorphism effects */
-.glass-card {
-  background: rgba(255, 255, 255, 0.15) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37) !important;
+.v-application__wrap {
+  background: transparent !important;
 }
 
-.glass-table {
-  background: rgba(255, 255, 255, 0.15) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+.main-content {
+  background: transparent !important;
 }
 
-.glass-button {
-  background: rgba(255, 255, 255, 0.2) !important;
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+.glass-blur-bar {
+  background: rgba(0, 0, 0, 0.7) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Ensure footer sticks to bottom */
-.v-application--wrap {
-  min-height: 100vh;
+.glass-blur-bar .v-btn,
+.glass-blur-bar .v-toolbar-title {
+  color: white !important;
+}
+
+.logo-container {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px;
 }
 
-/* Push footer down */
-.v-main {
-  flex: 1 0 auto;
+.logo-img {
+  height: 50px;
+  width: 100px;
+  object-fit: contain;
+  border-radius: 8px;
 }
 
-/* Glass footer stays at bottom */
-.glass-footer {
-  background: linear-gradient(
-    to right,
-    rgba(30, 30, 30, 0.7),
-    rgba(10, 10, 10, 0.7)
-  ) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  flex-shrink: 0; /* Prevents footer from shrinking */
+.search-field {
+  max-width: 400px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
 }
 
-/* Rounded glass card effect */
-.glass-card {
-  border-radius: 20px;
-  padding: 20px;
+.search-field input {
+  color: white !important;
 }
 
-/* Social media icon hover effect */
-.glass-icon:hover {
-  transform: scale(1.1);
-  transition: transform 0.2s ease-in-out;
+.search-field input::placeholder {
+  color: rgba(255, 255, 255, 0.7) !important;
 }
 
-/* Footer text styling */
-.footer-text {
-  color: white;
-  font-weight: 500;
-  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.7);
+.search-field .v-input__prepend-inner i {
+  color: rgba(255, 255, 255, 0.7) !important;
 }
 
-.footer-link {
-  color: #ffffff;
-  font-weight: 500;
-  text-transform: none;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
-  margin-left: 8px;
-  margin-right: 8px;
-  
-  /* Glassmorphism effect */
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  padding: 4px 12px;
-  transition: all 0.3s ease-in-out;
+.search-field:hover {
+  background-color: rgba(255, 255, 255, 0.25) !important;
 }
 
-/* Hover effect for interaction */
-.footer-link:hover {
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+.glass-blur-menu {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Mobile responsiveness */
-@media (max-width: 960px) {
-  .footer-text {
-    margin-top: 8px;
-    margin-bottom: 8px;
-  }
+.glass-blur-menu .v-list-item {
+  color: rgba(255, 255, 255, 0.9) !important;
+  transition: all 0.2s ease;
 }
 
-.glass-icon {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 50%;
-  transition: transform 0.3s ease;
+.glass-blur-menu .v-list-item:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: white !important;
 }
 
-.glass-icon:hover {
-  transform: scale(1.1);
-  background: rgba(255, 255, 255, 0.2);
+.glass-blur-menu .v-icon {
+  color: rgba(255, 255, 255, 0.7) !important;
+  margin-right: 12px;
 }
 
-.glass-icon v-icon {
-  color: white;
+.glass-blur-menu .v-list-item:hover .v-icon {
+  color: white !important;
 }
 
-.glass-icon v-icon:hover {
-  color: #ff4081;
-  /* Change color on hover */
-}
-.glass-link-box {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease-in-out;
+.v-menu__content {
+  margin-top: 8px !important;
 }
 
-/* Optional hover effect */
-.glass-link-box:hover {
-  background: rgba(255, 255, 255, 0.15);
+.v-autocomplete__content {
+  background: rgba(0, 0, 0, 0.7) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
+  margin-top: 8px !important;
 }
 
+.v-autocomplete__content .v-list-item {
+  color: white !important;
+}
+
+.v-autocomplete__content .v-list-item:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.v-list-item__title {
+  color: white !important;
+}
+
+.v-list-item__subtitle {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.v-autocomplete__content .v-progress-circular {
+  color: white !important;
+}
 </style>

@@ -1,130 +1,140 @@
 <template>
-  <v-navigation-drawer :value="value" @input="$emit('input', $event)" app width="256" class="glass-nav-drawer">
-    <v-list-item class="glass-header">
-      <v-list-item-content>
-        <v-list-item-title class="text-h6 font-weight-bold text-contrast">
-          Japanese Dictionary
-        </v-list-item-title>
-        <v-list-item-subtitle class="text-contrast">MBTC</v-list-item-subtitle>
-      </v-list-item-content>
-    </v-list-item>
-
-    <v-divider class="mb-2 glass-divider"></v-divider>
-
+  <v-navigation-drawer
+    v-model="drawer"
+    app
+    width="280"
+    class="glass-nav-drawer"
+    :temporary="$vuetify.display.mobile"
+  >
+    <!-- MENU SECTION -->
     <v-list dense nav class="glass-list">
-      <v-list-item link to="/jp" active-class="active-nav-item" class="glass-list-item">
+      <v-subheader class="text-contrast small-uppercase">MENU</v-subheader>
+
+      <!-- Always show these items -->
+      <v-list-item
+        to="/explore"
+        exact
+        link
+        active-class="active-nav-item"
+        class="glass-list-item"
+      >
         <v-list-item-icon>
-          <v-icon class="text-contrast">mdi-translate</v-icon>
+          <v-icon class="text-contrast">mdi-magnify</v-icon>
         </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text-contrast">English to Kanji</v-list-item-title>
-        </v-list-item-content>
+        <v-list-item-title class="text-contrast">Explore</v-list-item-title>
       </v-list-item>
 
-      <v-list-item link to="/jpDic" class="glass-list-item" active-class="active-nav-item">
-        <v-list-item-icon>
-          <v-icon class="text-contrast">mdi-book</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text-contrast">Kanji Dictionary</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
+      <!-- Only show when authenticated -->
+      <template v-if="isAuthenticated">
+        <v-list-item
+          to="/"
+          exact
+          link
+          active-class="active-nav-item"
+          class="glass-list-item"
+        >
+          <v-list-item-icon>
+            <v-icon class="text-contrast">mdi-home</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title class="text-contrast">Home</v-list-item-title>
+        </v-list-item>
 
-      <!-- Only show User List to authenticated users -->
-      <v-list-item v-if="$store.state.login" link to="/allUser" class="glass-list-item" active-class="active-nav-item">
-        <v-list-item-icon>
-          <v-icon icon="mdi-account-group" start class="text-contrast"></v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text-contrast">User List</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
+        <!-- YOUR LIBRARY SECTION -->
+        <v-subheader class="text-contrast small-uppercase">YOUR LIBRARY</v-subheader>
 
-      <!-- Only show JLPT to authenticated users -->
-      <v-list-item v-if="$store.state.login" link to="/jlpt" class="glass-list-item" active-class="active-nav-item">
-        <v-list-item-icon>
-          <v-icon icon="mdi-account-group" start class="text-contrast"></v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text-contrast">JLPT Dictionary</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
+        <v-list-item
+          to="/liked"
+          exact
+          link
+          class="glass-list-item"
+          active-class="active-nav-item"
+        >
+          <v-list-item-icon>
+            <v-icon class="text-contrast">mdi-heart</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title class="text-contrast">Liked Songs</v-list-item-title>
+        </v-list-item>
+
+        <v-list-item
+          to="/favorites"
+          exact
+          link
+          class="glass-list-item"
+          active-class="active-nav-item"
+        >
+          <v-list-item-icon>
+            <v-icon class="text-contrast">mdi-star</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title class="text-contrast">Favorites</v-list-item-title>
+        </v-list-item>
+
+        <v-list-item
+          to="/playlist"
+          exact
+          link
+          class="glass-list-item"
+          active-class="active-nav-item"
+        >
+          <v-list-item-icon>
+            <v-icon class="text-contrast">mdi-folder-music</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title class="text-contrast">Playlist</v-list-item-title>
+        </v-list-item>
+      </template>
     </v-list>
   </v-navigation-drawer>
 </template>
 
-<script>
-export default {
-  props: {
-    value: {
-      type: Boolean,
-      default: true
-    }
-  },
-  emits: ['input']
-}
+<script setup>
+import { ref, computed } from 'vue'
+import { useStore } from 'vuex'
+
+const store = useStore()
+const drawer = ref(true)
+
+const isAuthenticated = computed(() => store.getters.isAuthenticated)
 </script>
 
 <style scoped>
-/* Glass navigation drawer */
 .glass-nav-drawer {
-  background: rgba(33, 33, 33, 0.8) !important;
-  /* Dark semi-transparent background */
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(51, 50, 50, 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  color: white;
 }
 
-/* Glass header */
-.glass-header {
-  background: rgba(255, 255, 255, 0.1) !important;
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+.text-contrast {
+  color: rgba(255, 255, 255, 0.87);
 }
 
-/* Glass list */
-.glass-list {
-  background: transparent !important;
-}
-
-/* Glass list items */
 .glass-list-item {
-  background: rgba(148, 144, 144, 0.05);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  margin: 4px 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: all 0.3s ease;
+  margin: 4px 8px;
 }
 
 .glass-list-item:hover {
-  background: rgba(255, 255, 255, 0.15) !important;
-  transform: translateX(4px);
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateX(6px);
 }
 
-/* Active nav item */
 .active-nav-item {
-  background: rgba(31, 2, 160, 0.3) !important;
-  border-left: 4px solid #0080ff;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: white !important;
 }
 
-.active-nav-item .v-list-item__title {
+.small-uppercase {
+  font-size: 11px;
+  letter-spacing: 1px;
   font-weight: 600;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 16px;
+  margin-bottom: 8px;
 }
 
-/* Glass divider */
-.glass-divider {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* Text contrast */
-.text-contrast {
-  color: white;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-/* Icon styling */
-.v-icon {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+.v-list-item-title {
+  font-size: 14px;
 }
 </style>
